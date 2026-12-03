@@ -48,6 +48,12 @@ class Font:
     def width(self, text):
         return sum(self.chars[c][0] for c in text)
 
+    def check(self, text, what):
+        """Fail fast with a clear message if text uses a glyph this font lacks."""
+        missing = sorted({c for c in text if c not in self.chars})
+        if missing:
+            raise SystemExit(f"{what} uses glyph(s) missing from the font: {missing}")
+
     def wrap(self, text, max_width):
         """Greedy word wrap; returns a list of lines that fit max_width."""
         lines, cur = [], ""
@@ -136,6 +142,19 @@ def build():
     news = json.loads((ROOT / "news.json").read_text(encoding="utf-8"))
     font_data = json.loads((ROOT / "font.json").read_text(encoding="utf-8"))
     fonts = {name: Font(data) for name, data in font_data.items()}
+
+    # The layout is 2 columns x 3 rows, and a missing glyph would otherwise
+    # raise a bare KeyError mid-render; validate up front instead.
+    if len(news["stories"]) != 6:
+        raise SystemExit(f"expected 6 stories, got {len(news['stories'])}")
+    fonts["title"].check(news["title"], "title")
+    fonts["date"].check(news["dateline"], "dateline")
+    fonts["date"].check(news["subtitle"], "subtitle")
+    fonts["foot"].check(news["footer"], "footer")
+    for story in news["stories"]:
+        fonts["tag"].check(story["tag"], "tag")
+        fonts["head"].check(story["headline"], "headline")
+        fonts["body"].check(story["body"], "body")
 
     cv = Canvas(WIDTH, HEIGHT, PAPER)
     margin = 36
